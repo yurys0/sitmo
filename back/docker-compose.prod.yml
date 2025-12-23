@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: urlshortener_db_prod
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-urlshortener}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - urlshortener_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: urlshortener_redis_prod
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - urlshortener_network
+
+  backend:
+    build: .
+    container_name: urlshortener_backend_prod
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-urlshortener}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      BASE_URL: ${BASE_URL}
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+    networks:
+      - urlshortener_network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  urlshortener_network:
+    driver: bridge
+
